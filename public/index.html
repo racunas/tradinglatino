@@ -81,24 +81,14 @@ main{padding:14px 16px 8px;display:flex;flex-direction:column;gap:14px;max-width
 .verdict .fine{font:400 10.5px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;opacity:.65;margin-top:10px}
 .meter{display:flex;gap:5px;margin-top:14px}.meter i{flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.14)}.meter i.f{background:#000}
 
-/* Capas del gráfico: píldoras en lugar de casillas */
-.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.chips::-webkit-scrollbar{display:none}
-.chip{position:relative;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.chip span{display:flex;align-items:center;gap:7px;height:40px;padding:0 15px 0 12px;border:1px solid var(--line2);border-radius:var(--pill);color:var(--mut);font:500 13px/1 var(--body);white-space:nowrap;transition:background .2s,color .2s,border-color .2s,transform .2s}
-.chip span i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;transition:background .2s,transform .35s var(--spring)}
-.chip input:checked+span{background:#fff;border-color:#fff;color:#000}
-.chip input:checked+span i{background:#000;border-color:#000;transform:scale(1.15)}
-.chip:active span{transform:scale(.96)}
-.chip input:focus-visible+span{outline:2px solid #fff;outline-offset:2px}
-
 /* Gráficos */
 .charts{display:flex;flex-direction:column;gap:10px;min-width:0}
 .pane{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;transition:opacity .25s}
 .pane .lbl{position:absolute;left:10px;right:66px;top:7px;z-index:5;font:400 10px/1.35 var(--mono);color:var(--mut);pointer-events:none}
 .pane .lbl b{font-weight:500;color:var(--txt)}
-#main{height:360px}#sqz{height:180px}#stoch{height:120px}
+#lblSqz{left:60px}
 #vp{position:absolute;inset:0;pointer-events:none;z-index:4}
+#main{height:360px}#sqz{height:180px}#stoch{height:120px}
 .legend summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:8px 0}
 .legend summary::-webkit-details-marker{display:none}
 .legend summary::after{content:"+";font:500 13px var(--mono)}.legend[open] summary::after{content:"–"}
@@ -162,7 +152,7 @@ footer{padding:20px 16px 28px;text-align:center}
 @media(min-width:700px){
   .top{padding-left:24px;padding-right:24px}.ctrl{padding:10px 24px 12px;display:flex;align-items:center;gap:20px}
   .ctrl>.seg{width:380px;flex:none}.quote{margin:0;flex:1}
-  main{padding:18px 24px 8px}.chips{flex-wrap:wrap;overflow:visible;margin:0;padding:0}.tabs{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
+  main{padding:18px 24px 8px}.tabs{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
   #main{height:440px}#sqz{height:210px}#stoch{height:140px}.pane .lbl{font-size:11px}
   .tfl{grid-template-columns:1fr 1fr}
 }
@@ -194,15 +184,6 @@ footer{padding:20px 16px 28px;text-align:center}
   <div id="verdict" class="verdict wait"><div class="big">—</div></div>
 
   <section class="charts">
-    <div class="chips" role="group" aria-label="Capas del gráfico">
-      <label class="chip"><input class="sr" type="checkbox" id="tVp" checked><span><i></i>Perfil de volumen</span></label>
-      <label class="chip"><input class="sr" type="checkbox" id="tLv" checked><span><i></i>Niveles</span></label>
-      <label class="chip"><input class="sr" type="checkbox" id="tDiv" checked><span><i></i>Divergencias</span></label>
-      <label class="chip"><input class="sr" type="checkbox" id="tEll" checked><span><i></i>Pauta ABC</span></label>
-      <label class="chip"><input class="sr" type="checkbox" id="tSto" checked><span><i></i>Estocástico</span></label>
-      <label class="chip"><input class="sr" type="checkbox" id="tEma200"><span><i></i>EMA 200</span></label>
-      <label class="chip"><input class="sr" type="checkbox" id="tFib"><span><i></i>Fibonacci</span></label>
-    </div>
     <div class="pane"><div class="lbl" id="lblMain"></div><div id="main"></div><canvas id="vp"></canvas></div>
     <div class="pane"><div class="lbl" id="lblSqz"></div><div id="sqz"></div></div>
     <div class="pane" id="stochPane"><div class="lbl" id="lblSto"></div><div id="stoch"></div></div>
@@ -215,8 +196,11 @@ footer{padding:20px 16px 28px;text-align:center}
         <span><i style="background:#fff"></i>ADX (escala izq., nivel 23)</span>
         <span><i style="background:var(--acc)"></i>EMA 10</span>
         <span><i style="background:#ff9f43"></i>EMA 55</span>
-        <span><i style="background:var(--warn)"></i>POC (300 velas)</span>
-        <span><i style="background:#fff;height:2px;vertical-align:3px"></i>POC por sesión (punteado)</span>
+        <span><i style="background:var(--up);height:2px;vertical-align:3px"></i>Divergencia alcista (precio y Squeeze)</span>
+        <span><i style="background:var(--dn);height:2px;vertical-align:3px"></i>Divergencia bajista (precio y Squeeze)</span>
+        <span><i style="background:#fff;height:2px;vertical-align:3px"></i>Siguiente nivel (línea punteada)</span>
+        <span><i style="background:rgba(124,196,255,.5)"></i>Perfil de volumen: área de valor</span>
+        <span><i style="background:var(--warn)"></i>Perfil de volumen: POC (300 velas)</span>
       </div>
     </details>
   </section>
@@ -265,7 +249,7 @@ footer{padding:20px 16px 28px;text-align:center}
       </div></details>
   </section>
 </main>
-<footer class="cap">Herramienta no oficial · No es recomendación de inversión</footer>
+<footer class="cap">Herramienta no oficial · No es recomendación de inversión<br>Gráficos: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView Lightweight Charts™</a> · © TradingView, Inc.</footer>
 <script>
 'use strict';
 const ASSETS={BTC:{sym:'BTCUSDT',name:'Bitcoin',topic:'btc',dec:0},ETH:{sym:'ETHUSDT',name:'Ethereum',topic:'eth',dec:2},XAU:{sym:'PAXGUSDT',name:'Oro',topic:'xau',dec:2}};
@@ -482,7 +466,7 @@ function narrative(X,H){
 
 /* ---------- gráficos ---------- */
 const LC=LightweightCharts;
-const base=(el,h)=>LC.createChart(el,{height:h,autoSize:true,layout:{background:{color:'transparent'},textColor:C.mut,fontSize:10.5,fontFamily:'"JetBrains Mono",ui-monospace,Menlo,monospace'},handleScroll:{vertTouchDrag:false},
+const base=(el,h)=>LC.createChart(el,{height:h,autoSize:true,layout:{attributionLogo:false,background:{color:'transparent'},textColor:C.mut,fontSize:10.5,fontFamily:'"JetBrains Mono",ui-monospace,Menlo,monospace'},handleScroll:{vertTouchDrag:false},
   grid:{vertLines:{color:'#131316'},horzLines:{color:'#131316'}},rightPriceScale:{borderColor:C.line,minimumWidth:innerWidth<600?64:78},
   timeScale:{borderColor:C.line,timeVisible:true,secondsVisible:false,rightOffset:8},crosshair:{mode:0},localization:{locale:'es-MX'}});
 const chM=base($('main'),440),chS=base($('sqz'),210),chK=base($('stoch'),140);
@@ -491,10 +475,10 @@ const sC=chM.addCandlestickSeries({upColor:C.up,downColor:C.dn,borderVisible:fal
 const sV=chM.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
 chM.priceScale('vol').applyOptions({scaleMargins:{top:.84,bottom:0}});
 const ln=(ch,color,w=1.5,o={})=>ch.addLineSeries({color,lineWidth:w,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
-const s10=ln(chM,C.acc),s55=ln(chM,'#ff9f43',2),s200=ln(chM,'#b388ff',1.5,{visible:false});
+const s10=ln(chM,C.acc),s55=ln(chM,'#ff9f43',2);
 const sQ=chS.addHistogramSeries({lastValueVisible:false,priceLineVisible:false,priceFormat:{type:'price',precision:2,minMove:.01}});
-const sA=ln(chS,'#ffffff',2,{priceScaleId:'left',lastValueVisible:true});
-sA.createPriceLine({price:23,color:C.warn,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'23'});
+const sA=ln(chS,'#ffffff',2,{priceScaleId:'left'});
+sA.createPriceLine({price:23,color:C.warn,lineStyle:2,lineWidth:1,axisLabelVisible:false,title:''});
 const sK=ln(chK,C.acc),sD=ln(chK,'#ff9f43');
 [80,20].forEach(p=>sK.createPriceLine({price:p,color:C.mut,lineStyle:2,lineWidth:1,axisLabelVisible:false}));
 const charts=[chM,chS,chK];let syncing=false;
@@ -506,49 +490,37 @@ function render(b,X){
   sC.setData(b.map(({time,open,high,low,close})=>({time,open,high,low,close})));
   sC.applyOptions({priceFormat:{type:'price',precision:ASSETS[st.asset].dec||1,minMove:ASSETS[st.asset].dec?0.01:0.1}});
   sV.setData(b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?'rgba(168,240,74,.30)':'rgba(255,56,92,.32)'})));
-  s10.setData(pts(b,I.e10));s55.setData(pts(b,I.e55));s200.setData(pts(b,I.e200));s200.applyOptions({visible:$('tEma200').checked});
+  s10.setData(pts(b,I.e10));s55.setData(pts(b,I.e55));
   sQ.setData(b.map((x,i)=>{const v=I.sqz[i];if(v==null)return{time:x.time};const up=v>I.sqz[i-1];return{time:x.time,value:v,color:v>0?(up?C.up:C.up2):(up?C.dn2:C.dn)}}));
   sA.setData(pts(b,I.adx));sK.setData(pts(b,I.k));sD.setData(pts(b,I.d));
   extra.forEach(s=>{try{(s.ch||chM).removeSeries(s.s)}catch(e){}});extra=[];plines.forEach(p=>sC.removePriceLine(p));plines=[];
+  // Solo dos cosas sobre las velas: las divergencias y el siguiente nivel
   const mk=[];
-  if($('tDiv').checked)X.divs.slice(-8).forEach(d=>{
+  X.divs.slice(-6).forEach(d=>{
     const col=d.type==='bear'?C.dn:C.up;
     const a=ln(chM,col,2,{lineStyle:0});a.setData([{time:b[d.a.pi].time,value:d.a.p},{time:b[d.b.pi].time,value:d.b.p}].filter((x,k,z)=>!k||x.time>z[0].time));extra.push({s:a});
     const q=ln(chS,col,2);q.setData([{time:b[d.a.i].time,value:d.a.s},{time:b[d.b.i].time,value:d.b.s}]);extra.push({s:q,ch:chS});
-    mk.push({time:b[d.b.pi].time,position:d.type==='bear'?'aboveBar':'belowBar',color:col,shape:d.type==='bear'?'arrowDown':'arrowUp',text:'Div'});
+    mk.push({time:b[d.b.pi].time,position:d.type==='bear'?'aboveBar':'belowBar',color:col,shape:d.type==='bear'?'arrowDown':'arrowUp',text:d.type==='bear'?'Div. bajista':'Div. alcista'});
   });
-  if($('tEll').checked&&X.flat){const f=X.flat,up=f.dir==='bull';
-    [['0',f.O],['A',f.A],['B',f.B],['C',f.C]].forEach(([t,p])=>p&&mk.push({time:b[p.i].time,position:p.t==='H'?'aboveBar':'belowBar',color:'#ffffff',shape:'circle',text:t,size:.6}));
-    const z=ln(chM,'#ffffff',1,{lineStyle:2});z.setData([f.O,f.A,f.B,f.C].filter(Boolean).map(p=>({time:b[p.i].time,value:p.p})));extra.push({s:z});
-    plines.push(sC.createPriceLine({price:f.trig,color:'#ffffff',lineStyle:1,lineWidth:1,title:'0-B'}));}
   mk.sort((a,b)=>a.time-b.time);const seen={};sC.setMarkers(mk.filter(m=>{const k=m.time+m.position;if(seen[k])return false;return seen[k]=1}));
-  if($('tLv').checked){
-    const pl=(price,color,title,ls=2)=>plines.push(sC.createPriceLine({price,color,lineStyle:ls,lineWidth:1,title}));
-    pl(X.vp.poc,C.warn,'POC',0);pl(X.vp.vah,'rgba(255,200,87,.6)','VAH',3);pl(X.vp.val,'rgba(255,200,87,.6)','VAL',3);
-    pl(X.rh,'rgba(255,56,92,.75)','Techo lateral',0);pl(X.rl,'rgba(255,56,92,.75)','Piso lateral',0);
-    if(X.liqLow)pl(X.liqLow.p,C.mut,'Mín. previo',1);if(X.liqHigh)pl(X.liqHigh.p,C.mut,'Máx. previo',1);
-    if(X.kind!=='wait'){pl(X.stop,C.dn,'Stop');pl(X.t1,C.up,'Obj 1');pl(X.t2,C.up,'Obj 2');pl(X.entry50,C.acc,'50% vela',3)}
-  }
-  if($('tFib').checked){const z=X.Z,a=z[z.length-2],e=z[z.length-1];if(a&&e)[.382,.5,.618].forEach(r=>plines.push(sC.createPriceLine({price:e.p+(a.p-e.p)*r,color:'#b388ff',lineStyle:3,lineWidth:1,title:'Fib '+r})))}
+  const nx=X.dir>0?C.up:C.dn;
+  plines.push(sC.createPriceLine({price:X.t1,color:nx,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'Siguiente nivel'}));
   const key=st.asset+st.tf;if(fitted!==key){fitted=key;chM.timeScale().setVisibleLogicalRange({from:b.length-150,to:b.length+8})}
   const i=X.S.i;
-  $('lblMain').innerHTML=`<b>${ASSETS[st.asset].name} · ${TFN[st.tf]}</b>&ensp;<span style="color:${C.acc}">EMA10 ${fmt(I.e10[i])}</span>&ensp;<span style="color:#ff9f43">EMA55 ${fmt(I.e55[i])}</span>`;
-  $('lblSqz').innerHTML=`<b>Squeeze Momentum + ADX</b>&ensp;SQZ ${fmt(I.sqz[i],2)}&ensp;ADX ${I.adx[i].toFixed(1)}`;
+  $('lblMain').innerHTML=`<b>${ASSETS[st.asset].name} · ${TFN[st.tf]}</b>&ensp;<span style="color:${C.acc}">EMA10 ${fmt(I.e10[i])}</span>&ensp;<span style="color:#ff9f43">EMA55 ${fmt(I.e55[i])}</span>&ensp;<span style="color:${nx}">Siguiente ${fmt(X.t1)}</span>`;
+  $('lblSqz').innerHTML=`<b>Squeeze Momentum + ADX</b>&ensp;SQZ ${fmt(I.sqz[i],2)}&ensp;ADX ${I.adx[i].toFixed(1)}&ensp;<span style="color:${C.warn}">┄ 23</span>`;
   $('lblSto').innerHTML=`<b>Estocástico 14,3,3</b>&ensp;%K ${I.k[i].toFixed(1)}&ensp;%D ${I.d[i].toFixed(1)}`;
   drawVP();
 }
+/* Perfil de volumen (300 velas): solo las barras, pegadas a la escala de precios */
 function drawVP(){
   const cv=$('vp'),box=$('main'),dpr=devicePixelRatio||1,w=box.clientWidth,h=box.clientHeight;
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px'}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
-  if(!cur||!$('tVp').checked)return;const vp=cur.vp,right=w-chM.priceScale('right').width(),maxW=Math.min(190,right*.24),bottom=h-chM.timeScale().height();drawSess(g,right,bottom);
+  if(!cur)return;const vp=cur.vp,right=w-chM.priceScale('right').width(),maxW=Math.min(150,right*.2),bottom=h-chM.timeScale().height();
   vp.v.forEach((v,i)=>{const y1=sC.priceToCoordinate(vp.lo+vp.st*(i+1)),y0=sC.priceToCoordinate(vp.lo+vp.st*i);if(y0==null||y1==null||y1>bottom)return;
     const p=vp.lo+vp.st*(i+.5),inVA=p>=vp.val&&p<=vp.vah,isP=Math.abs(p-vp.poc)<vp.st/2,bw=v/vp.max*maxW;
-    g.fillStyle=isP?'rgba(255,200,87,.8)':inVA?'rgba(124,196,255,.28)':'rgba(155,155,164,.20)';g.fillRect(right-bw,y1+.5,bw,Math.max(1,Math.min(y0,bottom)-y1-1))});
-}
-function drawSess(g,right,bottom){
-  if(!cur.sess||!cur.sess.length)return;g.save();g.setLineDash([2,3]);g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=1;
-  cur.sess.forEach(x=>{const y=sC.priceToCoordinate(x.poc);let x0=chM.timeScale().timeToCoordinate(x.time);if(y==null||y>bottom||y<0)return;if(x0==null)x0=0;if(x0>=right)return;g.beginPath();g.moveTo(Math.max(0,x0),y+.5);g.lineTo(right,y+.5);g.stroke()});g.restore();
+    g.fillStyle=isP?'rgba(255,200,87,.75)':inVA?'rgba(124,196,255,.24)':'rgba(155,155,164,.16)';g.fillRect(right-bw,y1+.5,bw,Math.max(1,Math.min(y0,bottom)-y1-1))});
 }
 setInterval(drawVP,400);addEventListener('resize',drawVP);
 
@@ -660,14 +632,8 @@ function seg(el,items,key,logos){
   if(!Array.isArray(open))open=innerWidth>=1080?['chk','narr']:[];
   document.querySelectorAll('.acc').forEach(d=>{d.open=open.includes(d.dataset.k);
     d.addEventListener('toggle',()=>{try{localStorage.setItem('mon.acc',JSON.stringify([...document.querySelectorAll('.acc[open]')].map(x=>x.dataset.k)))}catch(e){}})})})();
-/* capas del gráfico: recuerdan su estado */
-const TOG=['tEma200','tVp','tLv','tFib','tDiv','tEll','tSto'];
-try{const t=JSON.parse(localStorage.getItem('mon.tog')||'{}');TOG.forEach(id=>{if(id in t)$(id).checked=!!t[id]})}catch(e){}
-$('stochPane').style.display=$('tSto').checked?'':'none';
-TOG.forEach(id=>$(id).addEventListener('change',()=>{try{localStorage.setItem('mon.tog',JSON.stringify(Object.fromEntries(TOG.map(k=>[k,$(k).checked]))))}catch(e){}}));
+try{localStorage.removeItem('mon.tog')}catch(e){}
 seg($('assets'),Object.entries(ASSETS).map(([k,a])=>[k,a.name]),'asset',true);seg($('tfs'),TFS.map(t=>[t,TFN[t]]),'tf');
-['tEma200','tVp','tLv','tFib','tDiv','tEll'].forEach(id=>$(id).addEventListener('change',()=>refresh()));
-$('tSto').addEventListener('change',e=>{$('stochPane').style.display=e.target.checked?'':'none'});
 refresh(true);setInterval(()=>refresh(),30000);setInterval(()=>{fundamentals();loadNews()},300000);
 </script>
 </body>
