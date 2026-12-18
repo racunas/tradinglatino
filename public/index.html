@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Monitor de Bitcoin, Ethereum y oro con EMA 10/55, Squeeze Momentum, ADX y perfil de volumen. Herramienta no oficial; no es recomendación de inversión.">
+<title>Monitor de metodología EMA · Squeeze · ADX — BTC, ETH, Oro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Cpath d='M6 21l6-7 5 4 9-10' fill='none' stroke='%23a8f04a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+/* Mezcla de tres sistemas: lienzo negro, mayúsculas condensadas y píldoras fantasma (SpaceX);
+   bloques de color pastel, etiquetas mono y "seleccionado = superficie primaria" (Figma);
+   formas suaves, barra segmentada tipo píldora y un solo acento rojo (Airbnb). Mobile first. */
+:root{
+  --bg:#000;--s1:#0a0a0a;--s2:#141416;--s3:#1d1d21;--line:#26262b;--line2:#3a3a3f;--txt:#fff;--mut:#9b9ba4;
+  --up:#a8f04a;--dn:#ff385c;--warn:#ffc857;--acc:#7cc4ff;--up2:#4d6b1c;--dn2:#7d1d30;
+  --lime:#d9f777;--coral:#ff9a85;--cream:#f4ecd8;
+  --r-sm:8px;--r-md:14px;--r-lg:24px;--pill:999px;--asset:#f7931a;
+  --disp:"Barlow Condensed","D-DIN","Arial Narrow",Arial,sans-serif;
+  --body:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --spring:cubic-bezier(.3,1.4,.5,1);
+}
+body[data-asset=ETH]{--asset:#8c9eff}body[data-asset=XAU]{--asset:#f5c542}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cap{font:500 11px/1.2 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+
+/* Barra superior */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 10px}
+.brand{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
+.brand svg{width:30px;height:30px;flex:none}
+.brand b{display:block;font:700 20px/1 var(--disp);letter-spacing:.16em;text-transform:uppercase}
+.brand small{display:block;margin-top:3px;font:400 10px/1 var(--mono);letter-spacing:.1em;color:var(--mut);text-transform:uppercase}
+.live{display:flex;align-items:center;gap:7px;min-width:0;font:400 10.5px/1.2 var(--mono);color:var(--mut);letter-spacing:.04em;text-align:right}
+.live span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--asset);flex:none;transition:background .4s;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+/* Controles fijos: activo, precio y temporalidad */
+.ctrl{position:sticky;top:0;z-index:30;padding:8px 16px 12px;background:rgba(0,0,0,.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.ctrl::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:linear-gradient(90deg,var(--asset),transparent 70%);transition:background .4s;opacity:.9}
+.seg{position:relative;display:grid;grid-template-columns:repeat(var(--n,3),1fr);padding:4px;background:var(--s2);border:1px solid var(--line);border-radius:var(--pill);isolation:isolate}
+.seg .thumb{position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n,3));border-radius:var(--pill);background:#fff;transform:translateX(calc(var(--i,0)*100%));transition:transform .45s var(--spring)}
+.seg button{appearance:none;background:none;border:0;margin:0;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:var(--pill);color:var(--mut);font:600 14px/1 var(--body);cursor:pointer;transition:color .25s;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.seg button.on{color:#000}
+.seg button svg{width:24px;height:24px;flex:none;filter:grayscale(1) brightness(.9);opacity:.6;transition:transform .5s var(--spring),filter .3s,opacity .3s}
+.seg button.on svg{filter:none;opacity:1;transform:scale(1.14) rotate(-10deg)}
+.seg button:active svg{transform:scale(.88)}
+.seg.tf{width:184px;flex:none}
+.seg.tf button{min-height:36px;font:500 12px/1 var(--mono);letter-spacing:.08em}
+.quote{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.quote>div:first-child{min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#price{font:700 34px/.95 var(--disp);letter-spacing:.03em;font-variant-numeric:tabular-nums;transition:opacity .25s,transform .35s var(--spring)}
+#chg{font:500 11.5px/1 var(--mono);padding:4px 8px;border-radius:var(--pill);background:var(--s2);white-space:nowrap}
+#chg:empty{display:none}#chg.up{background:rgba(168,240,74,.14)}#chg.dn{background:rgba(255,56,92,.16)}
+.swap #price{opacity:.3;transform:translateY(5px)}
+.swap .pane,.swap .verdict{opacity:.45}
+@media(max-width:359px){.seg button{font-size:13px;gap:5px}.seg button svg{width:20px;height:20px}.seg.tf{width:160px}#price{font-size:28px}}
+
+/* Estructura */
+main{padding:14px 16px 8px;display:flex;flex-direction:column;gap:14px;max-width:1440px;margin:0 auto}
+.up{color:var(--up)}.dn{color:var(--dn)}.wr{color:var(--warn)}.mu{color:var(--mut)}
+.note{font-size:12.5px;color:var(--mut);margin:12px 0 0}
+
+/* Veredicto: bloque de color */
+.verdict{border-radius:var(--r-lg);padding:20px 20px 18px;color:#000;background:var(--cream);transition:background .45s,opacity .25s}
+.verdict.long{background:var(--lime)}.verdict.short{background:var(--coral)}
+.verdict .eye{font:500 11px/1.2 var(--mono);letter-spacing:.09em;text-transform:uppercase;opacity:.72}
+.verdict .big{font:700 clamp(44px,13.5vw,60px)/.92 var(--disp);letter-spacing:.02em;text-transform:uppercase;margin:12px 0 0}
+.verdict .tail{font:600 20px/1.1 var(--disp);letter-spacing:.07em;text-transform:uppercase;margin-top:6px}
+.verdict .sub{font-size:14px;line-height:1.4;margin-top:12px}
+.verdict .fine{font:400 10.5px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;opacity:.65;margin-top:10px}
+.meter{display:flex;gap:5px;margin-top:14px}.meter i{flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.14)}.meter i.f{background:#000}
+
+/* Capas del gráfico: píldoras en lugar de casillas */
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{position:relative;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chip span{display:flex;align-items:center;gap:7px;height:40px;padding:0 15px 0 12px;border:1px solid var(--line2);border-radius:var(--pill);color:var(--mut);font:500 13px/1 var(--body);white-space:nowrap;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.chip span i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;transition:background .2s,transform .35s var(--spring)}
+.chip input:checked+span{background:#fff;border-color:#fff;color:#000}
+.chip input:checked+span i{background:#000;border-color:#000;transform:scale(1.15)}
+.chip:active span{transform:scale(.96)}
+.chip input:focus-visible+span{outline:2px solid #fff;outline-offset:2px}
+
+/* Gráficos */
+.charts{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pane{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;transition:opacity .25s}
+.pane .lbl{position:absolute;left:10px;right:66px;top:7px;z-index:5;font:400 10px/1.35 var(--mono);color:var(--mut);pointer-events:none}
+.pane .lbl b{font-weight:500;color:var(--txt)}
+#main{height:360px}#sqz{height:180px}#stoch{height:120px}
+#vp{position:absolute;inset:0;pointer-events:none;z-index:4}
+.legend summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:8px 0}
+.legend summary::-webkit-details-marker{display:none}
+.legend summary::after{content:"+";font:500 13px var(--mono)}.legend[open] summary::after{content:"–"}
+.leg{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--mut);padding-bottom:4px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* Desplegables */
+.accs{border-bottom:1px solid var(--line)}
+.acc{border-top:1px solid var(--line);scroll-margin-top:132px}
+.acc>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:62px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.acc>summary::-webkit-details-marker{display:none}
+.acc .num{flex:none;width:22px;font:400 11px/1 var(--mono);color:var(--mut)}
+.acc .ttl{flex:1;min-width:0;padding:10px 0;font:600 19px/1.05 var(--disp);letter-spacing:.07em;text-transform:uppercase}
+.acc .meta{flex:none;display:inline-flex;align-items:center;gap:4px;font:500 11px/1 var(--mono);color:var(--txt);border:1px solid var(--line2);border-radius:var(--pill);padding:5px 9px;white-space:nowrap}
+.acc .meta:empty{display:none}
+.acc .meta i{width:7px;height:7px;border-radius:50%;background:var(--mut)}.acc .meta i.g{background:var(--up)}.acc .meta i.r{background:var(--dn)}.acc .meta i.y{background:var(--warn)}
+.acc .chev{flex:none;width:30px;height:30px;border-radius:50%;background:var(--s2);display:grid;place-items:center;transition:transform .35s var(--spring),background .25s,color .25s}
+.acc .chev svg{width:12px;height:12px}
+.acc[open] .chev{transform:rotate(180deg);background:#fff;color:#000}
+.acc .body{padding:0 0 22px;animation:reveal .32s ease}
+@keyframes reveal{from{opacity:0;transform:translateY(-6px)}}
+
+/* Contenido de los desplegables */
+.narr p{margin:0 0 10px;font-size:14.5px}.narr p:last-child{margin:0}
+ul.chk{list-style:none;margin:0;padding:0}
+ul.chk li{display:grid;grid-template-columns:16px 1fr;gap:8px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+ul.chk li:first-child{border-top:0;padding-top:0}
+ul.chk .t{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font:600 16px/1.1 var(--disp);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+ul.chk .s{margin-top:4px;color:#d6d6dc}ul.chk .s b{font-weight:600;color:var(--txt)}
+ul.chk .tag{font:400 10px/1 var(--mono);font-style:normal;letter-spacing:.04em;text-transform:none;color:var(--mut);border:1px solid var(--line2);border-radius:var(--pill);padding:3px 7px}
+.d{width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--line2)}
+.d.g{background:var(--up)}.d.r{background:var(--dn)}.d.y{background:var(--warn)}
+.lv{display:grid;grid-template-columns:1fr auto auto;gap:0 12px;font-size:14px;font-variant-numeric:tabular-nums}
+.lv>span{padding:9px 0;border-top:1px solid var(--line)}.lv>span:nth-child(-n+3){border-top:0;padding-top:0}
+.lv>span:nth-child(3n+1){color:var(--mut)}.lv>span:nth-child(3n+2){font-family:var(--mono);font-size:13px;text-align:right}.lv>span:nth-child(3n){font-family:var(--mono);font-size:12px;text-align:right}
+.tfl{display:grid;gap:8px}
+.tfrow{border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;background:var(--s1)}
+.tfrow.on{border-color:#fff}
+.tfrow .h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.tfrow .h b{font:700 22px/1 var(--disp);letter-spacing:.06em;margin-right:4px}
+.tfrow .h span{font:500 11px/1 var(--mono);padding:5px 8px;border-radius:var(--pill);background:var(--s3);white-space:nowrap}
+.tfrow p{margin:8px 0 0;font-size:13.5px;color:#d6d6dc}
+.kv{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:14px}
+.kv>span{padding:9px 0;border-top:1px solid var(--line)}.kv>span:nth-child(-n+2){border-top:0;padding-top:0}
+.kv>span:nth-child(odd){color:var(--mut)}.kv>span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:16px -16px 6px;padding:2px 16px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;appearance:none;background:none;border:1px solid var(--line2);color:var(--mut);border-radius:var(--pill);height:36px;padding:0 14px;font:500 13px/1 var(--body);cursor:pointer;white-space:nowrap}
+.tabs button.on{background:#fff;border-color:#fff;color:#000}
+.news a{display:block;color:var(--txt);text-decoration:none;padding:12px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.35}
+.news a:first-child{border-top:0}
+.news small{display:block;margin-top:5px;font:400 10.5px/1.2 var(--mono);letter-spacing:.04em;color:var(--mut);text-transform:uppercase}
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.calc label{display:block;margin-bottom:5px;font:400 10.5px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.calc input{width:100%;height:48px;background:var(--s1);border:1px solid var(--line2);border-radius:var(--r-sm);color:var(--txt);padding:0 12px;font:500 16px var(--mono);font-variant-numeric:tabular-nums}
+.calc input:focus{outline:0;border-color:#fff;box-shadow:0 0 0 1px #fff}
+.rules{padding-left:18px;margin:0;font-size:14px}.rules li{margin-bottom:8px}
+footer{padding:20px 16px 28px;text-align:center}
+
+/* Tableta y escritorio */
+@media(min-width:700px){
+  .top{padding-left:24px;padding-right:24px}.ctrl{padding:10px 24px 12px;display:flex;align-items:center;gap:20px}
+  .ctrl>.seg{width:380px;flex:none}.quote{margin:0;flex:1}
+  main{padding:18px 24px 8px}.chips{flex-wrap:wrap;overflow:visible;margin:0;padding:0}.tabs{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
+  #main{height:440px}#sqz{height:210px}#stoch{height:140px}.pane .lbl{font-size:11px}
+  .tfl{grid-template-columns:1fr 1fr}
+}
+@media(min-width:1080px){
+  main{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-areas:"charts verdict" "charts accs";gap:16px 24px;align-items:start}
+  .verdict{grid-area:verdict}.charts{grid-area:charts}.accs{grid-area:accs}
+  #main{height:500px}.tfl{grid-template-columns:1fr}
+  .verdict .big{font-size:56px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-asset="BTC">
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><path d="M7 21l6-7 5 4 8-9" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>Monitor</b><small>EMA · Squeeze · ADX</small></div>
+  </div>
+  <div class="live"><i></i><span id="status">Cargando…</span></div>
+</header>
+<div class="ctrl">
+  <div class="seg" id="assets" role="tablist" aria-label="Activo"></div>
+  <div class="quote">
+    <div><span id="price">—</span><span id="chg"></span></div>
+    <div class="seg tf" id="tfs" role="tablist" aria-label="Temporalidad"></div>
+  </div>
+</div>
+<main>
+  <div id="verdict" class="verdict wait"><div class="big">—</div></div>
+
+  <section class="charts">
+    <div class="chips" role="group" aria-label="Capas del gráfico">
+      <label class="chip"><input class="sr" type="checkbox" id="tVp" checked><span><i></i>Perfil de volumen</span></label>
+      <label class="chip"><input class="sr" type="checkbox" id="tLv" checked><span><i></i>Niveles</span></label>
+      <label class="chip"><input class="sr" type="checkbox" id="tDiv" checked><span><i></i>Divergencias</span></label>
+      <label class="chip"><input class="sr" type="checkbox" id="tEll" checked><span><i></i>Pauta ABC</span></label>
+      <label class="chip"><input class="sr" type="checkbox" id="tSto" checked><span><i></i>Estocástico</span></label>
+      <label class="chip"><input class="sr" type="checkbox" id="tEma200"><span><i></i>EMA 200</span></label>
+      <label class="chip"><input class="sr" type="checkbox" id="tFib"><span><i></i>Fibonacci</span></label>
+    </div>
+    <div class="pane"><div class="lbl" id="lblMain"></div><div id="main"></div><canvas id="vp"></canvas></div>
+    <div class="pane"><div class="lbl" id="lblSqz"></div><div id="sqz"></div></div>
+    <div class="pane" id="stochPane"><div class="lbl" id="lblSto"></div><div id="stoch"></div></div>
+    <details class="legend"><summary class="cap">Leyenda de colores</summary>
+      <div class="leg">
+        <span><i style="background:var(--up)"></i>Impulso alcista</span>
+        <span><i style="background:var(--up2)"></i>Alza perdiendo fuerza</span>
+        <span><i style="background:var(--dn)"></i>Impulso bajista</span>
+        <span><i style="background:var(--dn2)"></i>Baja perdiendo fuerza</span>
+        <span><i style="background:#fff"></i>ADX (escala izq., nivel 23)</span>
+        <span><i style="background:var(--acc)"></i>EMA 10</span>
+        <span><i style="background:#ff9f43"></i>EMA 55</span>
+        <span><i style="background:var(--warn)"></i>POC (300 velas)</span>
+        <span><i style="background:#fff;height:2px;vertical-align:3px"></i>POC por sesión (punteado)</span>
+      </div>
+    </details>
+  </section>
+
+  <section class="accs">
+    <details class="acc" data-k="narr"><summary><span class="num">01</span><span class="ttl">Lectura digerida</span><span class="meta"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body narr" id="narr"></div></details>
+    <details class="acc" data-k="chk"><summary><span class="num">02</span><span class="ttl">Los siete filtros</span><span class="meta" id="mChk"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body"><ul class="chk" id="chk"></ul><p class="note">Verde: a favor de la dirección evaluada. Rojo: en contra. Amarillo: neutral. Él dice que cinco filtros se pueden trabajar bien y que especulación y manipulación son de lectura; por eso esos dos no puntúan.</p></div></details>
+    <details class="acc" data-k="lv"><summary><span class="num">03</span><span class="ttl">Niveles del escenario</span><span class="meta" id="mLv"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body"><div class="lv" id="levels"></div><p class="note" id="lvNote"></p></div></details>
+    <details class="acc" data-k="mtf"><summary><span class="num">04</span><span class="ttl">Todas las temporalidades</span><span class="meta" id="mMtf"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body"><div class="tfl" id="mtf"></div></div></details>
+    <details class="acc" data-k="fund"><summary><span class="num">05</span><span class="ttl">Fundamentales y noticias</span><span class="meta" id="mFund"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body"><div class="kv" id="fund"></div><div class="tabs" id="newsTabs"></div><div class="news" id="news"></div></div></details>
+    <details class="acc" data-k="calc"><summary><span class="num">06</span><span class="ttl">Tamaño de posición</span><span class="meta"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body">
+        <div class="calc">
+          <div><label for="cCap">Capital (USDT)</label><input id="cCap" type="number" inputmode="decimal" value="1000" min="0"></div>
+          <div><label for="cRisk">Riesgo por operación (%)</label><input id="cRisk" type="number" inputmode="decimal" value="1" step="0.1" min="0"></div>
+          <div><label for="cEntry">Entrada</label><input id="cEntry" type="number" inputmode="decimal" step="any"></div>
+          <div><label for="cStop">Stop loss</label><input id="cStop" type="number" inputmode="decimal" step="any"></div>
+          <div><label for="cLev">Apalancamiento (x)</label><input id="cLev" type="number" inputmode="decimal" value="5" min="1"></div>
+        </div>
+        <div class="kv" id="calcOut" style="margin-top:16px"></div>
+      </div></details>
+    <details class="acc" data-k="rules"><summary><span class="num">07</span><span class="ttl">Cómo lee esto la app</span><span class="meta"></span><span class="chev"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+      <div class="body">
+      <ul class="rules">
+        <li><b>Primero la acción del precio</b> (tiempo, precio y volumen). Los indicadores van detrás del precio; "primero la especulación, después la estrategia". La app es una herramienta: el criterio lo pones tú.</li>
+        <li><b>Su gráfico</b> (lo configura él mismo en un video de 2021): EMA 55 gruesa y EMA 10; Squeeze Momentum de LazyBear; ADX con nivel clave dejando solo la línea del ADX (sin DI+ ni DI−, porque la dirección se ve en el precio); y dos perfiles de volumen, por sesión y de rango visible, con el POC extendido a la derecha. Advierte que sin las zonas de volumen la estrategia falla mucho.</li>
+        <li><b>Temporalidades:</b> la EMA 55 la usa en diario y 4H. Mensual, semanal y diario son para inversión en spot; 4H y 1H para futuros. Las estructuras se repiten como fractales: 1H ≈ 24 h, 4H ≈ 48 h, diario ≈ 7–12 días, semanal ≈ 3–6 meses.</li>
+        <li><b>EMA 10 y EMA 55:</b> la 55 define la tendencia y los retrocesos hacia ella son para incorporarse a favor. Si el precio llega pegado a la 55 en contra, no se entra. Cuando las dos medias se van juntando, la tendencia pierde tracción.</li>
+        <li><b>Squeeze + ADX (nivel 23):</b> la señal de giro es <i>pendiente negativa del ADX</i> con <i>direccionalidad</i> del Squeeze girando (los "valles" y picos del monitor). ADX con pendiente positiva = el movimiento que ves tiene fuerza, incluso por debajo de 23.</li>
+        <li><b>Estructura:</b> si el precio no supera el máximo anterior hay debilidad; si no rompe el mínimo anterior hay quiebre de estructura al alza. El precio suele ir primero a buscar la liquidez que quedó en ese extremo.</li>
+        <li><b>Divergencias</b> precio–Squeeze: avisan del fin de un movimiento; una divergencia con ADX en pendiente positiva la considera fuerte. Se adelanta una o dos velas a su confirmación.</li>
+        <li><b>Laterales:</b> proyecta rangos (que pueden ser acumulación o distribución, al estilo Wyckoff); compra abajo, vende arriba y no trata como soporte un nivel dentro del lateral.</li>
+        <li><b>Entrada y salida:</b> no persigue el precio (compra por debajo del 50% de la vela anterior) y sale cuando aparece el patrón de salida, es decir, cuando el Squeeze gira en contra.</li>
+        <li><b>Gestión en futuros:</b> 3x–5x en aislado, cerca del 10% del balance por entrada, stop habitual cercano al 2%, y compras escalonadas del capital a medida que cae (por ejemplo 20/20/20/40). Él a veces opera Bitcoin u oro sin stop y advierte expresamente que no lo copies. No opera activos sin volumen.</li>
+        <li><b>Los siete filtros:</b> él los nombra así: tiempo, precio, volumen, manipulación, especulación, fuerza y dirección. Dice que cinco se pueden trabajar bien y que especulación y manipulación son de lectura. En sus clips asocia la dirección al Squeeze, la fuerza al ADX y la tendencia a la EMA 55 con el cruce de la EMA 10. El reparto del resto de herramientas entre filtros (perfil de volumen en volumen, temporalidades y ciclo en tiempo, barridas de liquidez en manipulación, funding y posicionamiento en especulación) es mi interpretación, no una lista suya.</li>
+        <li><b>Heurísticos:</b> la pauta plana, el conteo de ondas y la detección de barridas son aproximaciones automáticas.</li>
+        <li><b>Estocástico (14,3,3):</b> lo pediste, pero no aparece en su método; no entra en el puntaje.</li>
+        <li>Las señales se calculan sobre la <b>última vela cerrada</b>. El puntaje usa el perfil de volumen de las últimas 300 velas.</li>
+      </ul>
+      <p class="note">Reglas contrastadas con las transcripciones de diez videos de su canal: indicadores (enero 2021), medias y monitor (2019), directos de febrero y diciembre de 2025, oro y plata (enero 2026), directos del 14 y 15 de diciembre de 2026 y tres clips titulados "Los 7 filtros". No es una herramienta oficial ni recomendación de inversión. El oro se sigue con PAXG/USDT (oro tokenizado), que puede desviarse ligeramente del XAU/USD spot.</p>
+      </div></details>
+  </section>
+</main>
+<footer class="cap">Herramienta no oficial · No es recomendación de inversión</footer>
+<script>
+'use strict';
+const ASSETS={BTC:{sym:'BTCUSDT',name:'Bitcoin',topic:'btc',dec:0},ETH:{sym:'ETHUSDT',name:'Ethereum',topic:'eth',dec:2},XAU:{sym:'PAXGUSDT',name:'Oro',topic:'xau',dec:2}};
+const TFS=['1h','4h','1d','1w'], TFN={'1h':'1H','4h':'4H','1d':'1D','1w':'1S'};
+const HOSTS=['https://api.binance.com','https://data-api.binance.vision'];
+const C={up:'#a8f04a',dn:'#ff385c',up2:'#4d6b1c',dn2:'#7d1d30',warn:'#ffc857',acc:'#7cc4ff',mut:'#9b9ba4',line:'#26262b'};
+const $=id=>document.getElementById(id);
+let st={asset:'BTC',tf:'4h',news:'asset'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('mon.st')||'{}'))}catch(e){}
+if(!ASSETS[st.asset])st.asset='BTC'; if(!TFS.includes(st.tf))st.tf='4h';
+const save=()=>{try{localStorage.setItem('mon.st',JSON.stringify(st))}catch(e){}};
+const fmt=(v,d)=>v==null||isNaN(v)?'—':v.toLocaleString('es-MX',{minimumFractionDigits:d??ASSETS[st.asset].dec,maximumFractionDigits:d??ASSETS[st.asset].dec});
+const pct=(a,b)=>((a-b)/b*100);
+const sgn=v=>(v>=0?'+':'')+v.toFixed(2)+'%';
+
+/* ---------- datos ---------- */
+async function klines(sym,tf,limit=600){
+  let err;
+  for(const h of HOSTS){
+    try{
+      const r=await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${tf}&limit=${limit}`);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const off=new Date().getTimezoneOffset()*60;
+      return (await r.json()).map(k=>({time:k[0]/1000-off,open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],closed:k[6]<Date.now()}));
+    }catch(e){err=e}
+  }
+  throw err;
+}
+
+/* ---------- indicadores ---------- */
+function sma(a,n){const o=Array(a.length).fill(null);let s=0,c=0;for(let i=0;i<a.length;i++){if(a[i]==null){s=0;c=0;continue}s+=a[i];c++;if(c>n){s-=a[i-n];c--}if(c===n)o[i]=s/n}return o}
+function ema(a,n){const o=Array(a.length).fill(null),k=2/(n+1);let p=null,s=0;for(let i=0;i<a.length;i++){if(i<n){s+=a[i];if(i===n-1){p=s/n;o[i]=p}}else{p=a[i]*k+p*(1-k);o[i]=p}}return o}
+function rma(a,n){const o=Array(a.length).fill(null);let p=null,s=0,c=0;for(let i=0;i<a.length;i++){if(a[i]==null)continue;if(p==null){s+=a[i];c++;if(c===n){p=s/n;o[i]=p}}else{p=(p*(n-1)+a[i])/n;o[i]=p}}return o}
+function roll(a,n,f){const o=Array(a.length).fill(null);for(let i=n-1;i<a.length;i++){let v=a[i];for(let j=i-n+1;j<i;j++)v=f(v,a[j]);o[i]=v}return o}
+function stdev(a,n){const m=sma(a,n),o=Array(a.length).fill(null);for(let i=n-1;i<a.length;i++){let s=0;for(let j=i-n+1;j<=i;j++)s+=(a[j]-m[i])**2;o[i]=Math.sqrt(s/n)}return o}
+function linreg(a,n){const o=Array(a.length).fill(null),sx=n*(n-1)/2,sxx=(n-1)*n*(2*n-1)/6;for(let i=n-1;i<a.length;i++){let sy=0,sxy=0,ok=true;for(let j=0;j<n;j++){const v=a[i-n+1+j];if(v==null){ok=false;break}sy+=v;sxy+=j*v}if(!ok)continue;const m=(n*sxy-sx*sy)/(n*sxx-sx*sx),b=(sy-m*sx)/n;o[i]=b+m*(n-1)}return o}
+function compute(b){
+  const n=b.length,c=b.map(x=>x.close),h=b.map(x=>x.high),l=b.map(x=>x.low),v=b.map(x=>x.volume);
+  const tr=b.map((x,i)=>i?Math.max(x.high-x.low,Math.abs(x.high-c[i-1]),Math.abs(x.low-c[i-1])):x.high-x.low);
+  const e10=ema(c,10),e55=ema(c,55),e200=ema(c,200);
+  // Squeeze Momentum (LazyBear)
+  const hh=roll(h,20,Math.max),ll=roll(l,20,Math.min),m20=sma(c,20),sd=stdev(c,20),rg=sma(tr,20);
+  const src=c.map((x,i)=>hh[i]==null?null:x-((hh[i]+ll[i])/2+m20[i])/2), sqz=linreg(src,20);
+  const sqOn=c.map((x,i)=>m20[i]==null?false:(m20[i]-2*sd[i]>m20[i]-1.5*rg[i]&&m20[i]+2*sd[i]<m20[i]+1.5*rg[i]));
+  // ADX
+  const pdm=[0],mdm=[0];for(let i=1;i<n;i++){const u=h[i]-h[i-1],d=l[i-1]-l[i];pdm.push(u>d&&u>0?u:0);mdm.push(d>u&&d>0?d:0)}
+  const atr=rma(tr,14),sp=rma(pdm,14),sm=rma(mdm,14);
+  const dip=sp.map((x,i)=>x==null?null:100*x/atr[i]),dim=sm.map((x,i)=>x==null?null:100*x/atr[i]);
+  const adx=rma(dip.map((x,i)=>x==null?null:(x+dim[i]?100*Math.abs(x-dim[i])/(x+dim[i]):0)),14);
+  // Estocástico 14,3,3
+  const h14=roll(h,14,Math.max),l14=roll(l,14,Math.min);
+  const k=sma(c.map((x,i)=>h14[i]==null?null:(h14[i]===l14[i]?50:100*(x-l14[i])/(h14[i]-l14[i]))),3),d=sma(k,3);
+  return{n,c,h,l,v,e10,e55,e200,sqz,sqOn,adx,dip,dim,k,d,atr,vma:sma(v,20)};
+}
+function pivots(b,k){const P=[];for(let i=k;i<b.length-k;i++){let hi=true,lo=true;for(let j=i-k;j<=i+k;j++){if(j===i)continue;if(b[j].high>=b[i].high)hi=false;if(b[j].low<=b[i].low)lo=false}if(hi)P.push({i,t:'H',p:b[i].high});if(lo)P.push({i,t:'L',p:b[i].low})}return P}
+function zigzag(P){const z=[];for(const p of P){const q=z[z.length-1];if(q&&q.t===p.t){if((p.t==='H'&&p.p>q.p)||(p.t==='L'&&p.p<q.p))z[z.length-1]=p}else z.push(p)}return z}
+function divergences(b,I){
+  const pk=[],vl=[],s=I.sqz,w=3;
+  for(let i=45;i<I.n-1;i++){if(s[i]==null||s[i-1]==null)continue;let mx=true,mn=true;
+    for(let j=Math.max(0,i-w);j<=Math.min(I.n-1,i+w);j++){if(s[j]==null)continue;if(s[j]>s[i])mx=false;if(s[j]<s[i])mn=false}
+    const lo=Math.max(0,i-w),hi=Math.min(I.n-1,i+w);
+    if(mx&&s[i]>0&&s[i]>s[i+1]){let p=-Infinity,pi=i;for(let j=lo;j<=hi;j++)if(b[j].high>p){p=b[j].high;pi=j}pk.push({i,pi,p,s:s[i]})}
+    if(mn&&s[i]<0&&s[i]<s[i+1]){let p=Infinity,pi=i;for(let j=lo;j<=hi;j++)if(b[j].low<p){p=b[j].low;pi=j}vl.push({i,pi,p,s:s[i]})}}
+  const out=[];
+  for(let a=1;a<pk.length;a++){const x=pk[a-1],y=pk[a],g=y.i-x.i;if(g>=6&&g<=90&&y.p>x.p&&y.s<x.s*0.9)out.push({type:'bear',a:x,b:y})}
+  for(let a=1;a<vl.length;a++){const x=vl[a-1],y=vl[a],g=y.i-x.i;if(g>=6&&g<=90&&y.p<x.p&&y.s>x.s*0.9)out.push({type:'bull',a:x,b:y})}
+  return out.sort((p,q)=>p.b.i-q.b.i);
+}
+function volProfile(b,N=300,bins=64){
+  const s=b.slice(-N);let lo=Infinity,hi=-Infinity;for(const x of s){lo=Math.min(lo,x.low);hi=Math.max(hi,x.high)}
+  const st=(hi-lo)/bins||1,v=Array(bins).fill(0);
+  for(const x of s){const a=Math.max(0,Math.floor((x.low-lo)/st)),z=Math.min(bins-1,Math.floor((x.high-lo)/st)),sh=x.volume/(z-a+1);for(let j=a;j<=z;j++)v[j]+=sh}
+  let pi=0,tot=0;v.forEach((x,i)=>{tot+=x;if(x>v[pi])pi=i});
+  let a=pi,z=pi,acc=v[pi];while(acc<tot*0.7&&(a>0||z<bins-1)){const d=a>0?v[a-1]:-1,u=z<bins-1?v[z+1]:-1;if(u>=d){z++;acc+=u}else{a--;acc+=d}}
+  const mid=i=>lo+st*(i+.5),hvn=[],gaps=[];
+  for(let i=1;i<bins-1;i++)if(v[i]>v[pi]*0.55&&v[i]>=v[i-1]&&v[i]>=v[i+1]&&i!==pi)hvn.push(mid(i));
+  let g=null;for(let i=0;i<bins;i++){if(v[i]<v[pi]*0.2){g=g||{a:lo+st*i};g.b=lo+st*(i+1)}else if(g){if((g.b-g.a)>=st*3)gaps.push(g);g=null}}if(g&&(g.b-g.a)>=st*3)gaps.push(g);
+  return{lo,hi,st,v,max:v[pi],poc:mid(pi),vah:lo+st*(z+1),val:lo+st*a,hvn,gaps,from:s[0].time};
+}
+function sessionPOCs(b,tf){
+  if(tf==='1w')return[];
+  const key=x=>tf==='1h'?Math.floor(x.time/86400):tf==='4h'?Math.floor((x.time/86400+3)/7):(d=>d.getUTCFullYear()*12+d.getUTCMonth())(new Date(x.time*1000));
+  const gs=[];for(const x of b){const k=key(x),g=gs[gs.length-1];if(g&&g.k===k)g.bars.push(x);else gs.push({k,bars:[x]})}
+  return gs.slice(-6).filter(g=>g.bars.length>=3).map(g=>({time:g.bars[0].time,poc:volProfile(g.bars,g.bars.length,24).poc}));
+}
+function flatPattern(z,b,price){
+  // Pauta plana: 0 (extremo), A, B (~vuelve a 0), C (~termina en A). Heurística.
+  for(let e=z.length;e>=4&&e>=z.length-2;e--){
+    const q=z.slice(e-4,e); if(q.length<4)continue;
+    const dirs=[['H','L','H','L','bull'],['L','H','L','H','bear']];
+    for(const d of dirs){
+      const full=q.map(x=>x.t).join('')===d.slice(0,4).join('');
+      const part=z.slice(e-3,e).map(x=>x.t).join('')===d.slice(0,3).join('')&&e===z.length;
+      const pts=full?q:(part?z.slice(e-3,e):null); if(!pts)continue;
+      const [O,A,B,Cc]=pts,lenA=Math.abs(O.p-A.p); if(lenA/O.p<0.012)continue;
+      const prev=z[z.indexOf(O)-1]; if(!prev)continue;
+      const impulse=Math.abs(O.p-prev.p); if(impulse<lenA*1.2)continue; // la corrección no debe borrar el impulso
+      if(Math.abs(B.p-O.p)>lenA*0.3)continue;
+      if(Cc){if(Math.abs(Cc.p-A.p)>lenA*0.4)continue}
+      else{const far=d[4]==='bull'?price<B.p:price>B.p;if(!far)continue}
+      if(b.length-1-B.i>70)continue;
+      const trig=d[4]==='bull'?Math.max(O.p,B.p):Math.min(O.p,B.p);
+      const broken=d[4]==='bull'?price>trig:price<trig;
+      return{dir:d[4],O,A,B,C:Cc||null,trig,broken,target:d[4]==='bull'?trig+impulse*0.618:trig-impulse*0.618};
+    }
+  }
+  return null;
+}
+
+/* ---------- lectura ---------- */
+function summarize(b){
+  const I=compute(b);let i=I.n-1;if(!b[i].closed)i--; // última vela cerrada
+  const c=I.c[i],dS=I.sqz[i]-I.sqz[i-1],dA=I.adx[i]-I.adx[i-1];
+  const trend=c>I.e55[i]&&I.e10[i]>I.e55[i]?1:(c<I.e55[i]&&I.e10[i]<I.e55[i]?-1:0);
+  let turn=1;while(turn<30&&Math.sign(I.sqz[i-turn]-I.sqz[i-turn-1])===Math.sign(dS))turn++;
+  let aTurn=1;while(aTurn<30&&Math.sign(I.adx[i-aTurn]-I.adx[i-aTurn-1])===Math.sign(dA))aTurn++;
+  const up=dS>0,pos=I.sqz[i]>0,aUp=dA>0;
+  const phase=pos?(up?'Impulso alcista':'Alza perdiendo fuerza'):(up?'Baja perdiendo fuerza':'Impulso bajista');
+  let read;
+  if(up)read=aUp?(pos?'Impulso alcista con fuerza':'Rebote alcista, giro sin confirmar'):(pos?'Alza sin fuerza (lateral)':'Pendiente negativa + direccionalidad alcista: giro al alza');
+  else read=aUp?(pos?'Retroceso bajista, giro sin confirmar':'Impulso bajista con fuerza'):(pos?'Pendiente negativa + direccionalidad bajista: giro a la baja':'Baja sin fuerza (lateral)');
+  return{I,i,c,trend,up,pos,aUp,dS,dA,turn,aTurn,phase,read,adx:I.adx[i],sqOn:I.sqOn[i],relVol:I.v[i]/I.vma[i]};
+}
+function scenario(b,S,H){
+  const {I,i,c}=S,dir=S.up?1:-1,P=pivots(b,5),Z=zigzag(P),Zf=zigzag(pivots(b,3)),atr=I.atr[i],divs=divergences(b,I),vp=volProfile(b);
+  const price=b[b.length-1].close,flat=flatPattern(Z,b,price),sess=sessionPOCs(b,st.tf);
+  const recent=divs.filter(d=>i-d.b.i<=14),against=recent.find(d=>(d.type==='bear')===(dir>0));let favor=recent.find(d=>(d.type==='bull')===(dir>0)),dev=null;
+  if(!favor&&!against){ // divergencia aún sin confirmar: se compara la onda actual del Squeeze con el último extremo del mismo signo
+    const from=Math.max(60,i-11);let ext=dir>0?Infinity:-Infinity,sx=dir>0?Infinity:-Infinity,prev=null;
+    for(let j=from;j<=i;j++){ext=dir>0?Math.min(ext,b[j].low):Math.max(ext,b[j].high);sx=dir>0?Math.min(sx,I.sqz[j]):Math.max(sx,I.sqz[j])}
+    for(let j=from-4;j>from-90&&j>45;j--){const v=I.sqz[j];if(v==null)break;if(dir>0?(v<0&&v<I.sqz[j-1]&&v<I.sqz[j+1]&&v<=I.sqz[j-3]&&v<=I.sqz[j+3]):(v>0&&v>I.sqz[j-1]&&v>I.sqz[j+1]&&v>=I.sqz[j-3]&&v>=I.sqz[j+3])){prev={j,s:v,p:dir>0?Math.min(...b.slice(j-3,j+4).map(x=>x.low)):Math.max(...b.slice(j-3,j+4).map(x=>x.high))};break}}
+    if(prev&&(dir>0?(sx<0&&ext<prev.p&&sx>prev.s*0.9):(sx>0&&ext>prev.p&&sx<prev.s*0.9)))dev=dir>0?'alcista':'bajista';
+  }
+  const chk=[];let score=0;const add=(t,parts,col,pt,tag)=>{chk.push({t,txt:parts.filter(Boolean).map(x=>`<div class="s">${x}</div>`).join(''),col,tag});score+=pt||0};
+  const wd=dir>0?'alcista':'bajista',late=S.turn>8,HORZ={'1h':'unas 24 horas','4h':'unas 48 horas','1d':'10 a 12 días','1w':'3 a 6 meses'},READ='lectura · no puntúa';
+  // 1. Tiempo: temporalidades mayores y madurez del ciclo
+  const hi=H.filter(x=>x.S),hOk=hi.length&&hi.every(x=>x.S.trend===dir),hBad=hi.some(x=>x.S.trend===-dir),tmOk=hi.length?hOk:!late;
+  add('1 · Tiempo',[hi.length?'<b>Temporalidades mayores:</b> '+hi.map(x=>TFN[x.tf]+' '+(x.S.trend>0?'alcista':x.S.trend<0?'bajista':'indefinida')).join(' · ')+(hOk?' — a favor.':hBad?' — en contra.':'.'):'<b>Temporalidad:</b> es la mayor que se evalúa aquí.',
+    `<b>Ciclo:</b> el giro ${wd} del Squeeze lleva ${S.turn} vela${S.turn>1?'s':''}; una lectura en ${TFN[st.tf]} rinde ${HORZ[st.tf]}.`+(late?' Ciclo avanzado: entrar ahora es llegar tarde.':'')],tmOk?'g':hBad?'r':'y',tmOk?1:0);
+  // 2. Precio: medias, estructura, zona del rango y pauta
+  const tOk=S.trend===dir;
+  const gap=(I.e10[i]-I.e55[i])/I.e55[i]*100,gap5=(I.e10[i-5]-I.e55[i-5])/I.e55[i-5]*100,conv=Math.abs(gap)<Math.abs(gap5)*0.9;
+  const zh=Z.filter(p=>p.t==='H').slice(-2),zl=Z.filter(p=>p.t==='L').slice(-2);
+  const hUp=zh.length===2&&zh[1].p>zh[0].p,lUp=zl.length===2&&zl[1].p>zl[0].p,struct=hUp&&lUp?1:(!hUp&&!lUp?-1:0);
+  const quiebre=(dir>0&&lUp&&S.trend<0)||(dir<0&&!hUp&&S.trend>0),sOk=struct===dir||quiebre;
+  const win=b.slice(-60),rh=Math.max(...win.map(x=>x.high)),rl=Math.min(...win.map(x=>x.low)),pos01=(price-rl)/(rh-rl||1);
+  const counter=S.trend===-dir,nearE=counter&&Math.abs(price-I.e55[i])<atr*0.7,badZone=(dir>0&&pos01>0.75)||(dir<0&&pos01<0.25),goodZone=(dir>0&&pos01<0.35)||(dir<0&&pos01>0.65),veto=badZone||nearE;
+  const pOk=tOk&&(sOk||struct===0)&&!veto;
+  add('2 · Precio',[`<b>Medias:</b> `+(S.trend>0?'precio y EMA 10 sobre la EMA 55 (tendencia alcista).':S.trend<0?'precio y EMA 10 bajo la EMA 55 (tendencia bajista).':'precio entre medias (tendencia indefinida).')+` Distancia entre medias ${Math.abs(gap).toFixed(1)}%, ${conv?'cerrándose: la tendencia pierde tracción.':'abriéndose o estable.'}`,
+    `<b>Estructura:</b> `+(struct>0?'máximos y mínimos crecientes.':struct<0?'máximos y mínimos decrecientes.':lUp?'mínimo más alto con máximo más bajo: el precio se comprime.':'máximo más alto con mínimo más bajo: sin dirección.')+(quiebre?` Posible quiebre de estructura ${wd}: el último extremo no fue superado.`:''),
+    `<b>Zona:</b> precio al ${(pos01*100).toFixed(0)}% del rango de 60 velas (${fmt(rl)} – ${fmt(rh)}). `+(badZone?`Parte ${dir>0?'alta':'baja'}: mala zona para ${dir>0?'comprar':'vender'}.`:goodZone?`Parte ${dir>0?'baja':'alta'}: donde él ${dir>0?'compra':'vende'} dentro de un lateral.`:'Zona media.')+(nearE?' Además está pegado a la EMA 55 en contra: ahí no se entra.':''),
+    flat?`<b>Pauta plana:</b> posible ${flat.dir==='bull'?'continuación alcista':'continuación bajista'}${flat.C?'':' (onda C en desarrollo)'}; línea 0-B en ${fmt(flat.trig)}, ${flat.broken?'ya rota.':'pendiente de romper.'}`:null],
+    pOk?'g':(counter||veto||(struct===-dir&&!quiebre))?'r':'y',pOk?1:0);
+  // 3. Volumen
+  const side=price>vp.poc?1:-1,inGap=vp.gaps.find(g=>price>=g.a&&price<=g.b);
+  add('3 · Volumen',[`<b>Perfil:</b> precio ${side>0?'sobre':'bajo'} el POC (${fmt(vp.poc)}); área de valor ${fmt(vp.val)} – ${fmt(vp.vah)}.`+(inGap?' Está dentro de un vacío de volumen: suele recorrerse rápido.':''),`<b>Última vela:</b> ${S.relVol.toFixed(2)}× su volumen medio de 20.`],side===dir?'g':'y',side===dir?1:0);
+  // 4. Fuerza (ADX)
+  const opp=(dir>0&&!S.pos)||(dir<0&&S.pos),giro=!S.aUp&&opp,adxOk=giro||(S.aUp&&!opp);
+  add('4 · Fuerza',[`<b>ADX ${S.adx.toFixed(1)}:</b> pendiente ${S.aUp?'positiva':'negativa'} (${S.aTurn} vela${S.aTurn>1?'s':''}), ${S.adx>=23?'sobre':'bajo'} el nivel 23. `+(giro?`Pendiente negativa con direccionalidad ${wd}: es la combinación de giro que él busca; el movimiento ${dir>0?'bajista':'alcista'} previo pierde fuerza.`:adxOk?(S.adx>=23?'El movimiento en curso tiene fuerza: sirve para mantener, no para entrar tarde.':'La fuerza apenas empieza a entrar; falta superar el 23.'):S.aUp?'El ADX sigue subiendo: el movimiento previo conserva fuerza y el giro no está confirmado.':'Sin fuerza: lateral o consolidación.')],adxOk?'g':'y',adxOk?1:0);
+  // 5. Dirección (Squeeze y divergencias)
+  add('5 · Dirección',[`<b>Squeeze:</b> ${S.phase.toLowerCase()}; direccionalidad ${wd} desde hace ${S.turn} vela${S.turn>1?'s':''}${S.sqOn?'. Compresión activa (volatilidad contenida).':'.'}`,
+    '<b>Divergencias:</b> '+(against?`${against.type==='bear'?'bajista':'alcista'} reciente, en contra de esa dirección.`:favor?`${favor.type==='bull'?'alcista':'bajista'} reciente, a favor.`:dev?`${dev} en desarrollo (aún sin confirmar).`:'sin divergencias recientes.')],against?'r':'g',against?0:1);
+  // 6. Manipulación: barridas de liquidez (lectura, no puntúa)
+  const big=zigzag(pivots(b,12)),liqLow=[...big].reverse().find(p=>p.t==='L'&&p.p<price),liqHigh=[...big].reverse().find(p=>p.t==='H'&&p.p>price);
+  const sweep=t=>{for(const p of [...Z,...big].filter(q=>q.t===t&&q.i<i-8).sort((x,y)=>y.i-x.i)){let first=-1,old=false;
+    for(let j=p.i+1;j<=i;j++){if(t==='L'?b[j].low<p.p:b[j].high>p.p){if(j<i-11){old=true;break}if(first<0)first=j}}
+    if(!old&&first>=0&&(t==='L'?b[i].close>p.p:b[i].close<p.p))return{p:p.p,ago:i-first}}return null};
+  const swL=sweep('L'),swH=sweep('H'),swTxt=(s,t)=>`<b>Barrida de ${t==='L'?'mínimos':'máximos'}:</b> ${s.ago?`hace ${s.ago} vela${s.ago===1?'':'s'}`:'en la última vela cerrada'} el precio perforó el ${t==='L'?'mínimo':'máximo'} previo de ${fmt(s.p)} y volvió a cerrar ${t==='L'?'por encima':'por debajo'}. Esa liquidez ya fue tomada.`;
+  const mFav=dir>0?swL:swH,mAg=dir>0?swH:swL;
+  add('6 · Manipulación',[swL?swTxt(swL,'L'):null,swH?swTxt(swH,'H'):null,!swL&&!swH?'<b>Barridas:</b> ninguna en las últimas 12 velas.':null,
+    (liqHigh||liqLow)?'<b>Liquidez pendiente:</b> '+[liqHigh&&`máximo anterior ${fmt(liqHigh.p)} (${sgn(pct(liqHigh.p,price))})`,liqLow&&`mínimo anterior ${fmt(liqLow.p)} (${sgn(pct(liqLow.p,price))})`].filter(Boolean).join(' · ')+'. El precio suele ir a buscar esos extremos antes de girar.':null],mFav&&!mAg?'g':mAg&&!mFav?'r':'y',0,READ);
+  // 7. Especulación: posicionamiento de la masa (lectura, no puntúa); se rellena con los datos de futuros
+  chk.push({t:'7 · Especulación',spec:true,tag:READ});
+  // Niveles
+  const lows=Z.filter(p=>p.t==='L').map(p=>p.p),highs=Z.filter(p=>p.t==='H').map(p=>p.p);
+  const fl=Zf.filter(p=>p.t==='L').map(p=>p.p),fh=Zf.filter(p=>p.t==='H').map(p=>p.p);
+  const lv=[vp.poc,vp.vah,vp.val,...vp.hvn,...sess.map(x=>x.poc),...highs.slice(-8),...lows.slice(-8)];
+  const minD=atr;
+  let stop,tg;
+  const lastSwing=(()=>{const a=Z[Z.length-2],z=Z[Z.length-1];return a&&z?Math.abs(a.p-z.p):price*0.03})();
+  if(dir>0){stop=[...fl].reverse().find(p=>p<price-minD)??I.e55[i];tg=[...new Set(lv.filter(p=>p>price+minD*1.5))].sort((a,b)=>a-b)}
+  else{stop=[...fh].reverse().find(p=>p>price+minD)??I.e55[i];tg=[...new Set(lv.filter(p=>p<price-minD*1.5))].sort((a,b)=>b-a)}
+  tg=tg.filter((p,k)=>!k||Math.abs(p-tg[k-1])>minD);
+  let t1=tg[0]??price+dir*lastSwing*1.272,t2=tg[1]??price+dir*lastSwing*1.618;
+  if(counter&&(I.e55[i]-price)*dir>atr){t2=tg.find(p=>(p-I.e55[i])*dir>atr)??t1;t1=I.e55[i];if((t2-t1)*dir<=0)t2=t1+dir*atr*2} // en rebote el objetivo es la media
+  const rr=Math.abs(t1-price)/Math.abs(price-stop);
+  const max=5,pv=b[i],entry50=(pv.high+pv.low)/2,exitPat=S.pos&&!S.up?'largo':(!S.pos&&S.up?'corto':null);
+  const w=dir>0?'LONG':'SHORT';let title,kind=dir>0?'long':'short';
+  if(counter){if(giro&&!veto&&!against)title=`Rebote ${wd} · contra tendencia`;else{title='Esperar · zona no operable';kind='wait'}}
+  else if(score<3){title='Esperar · zona no operable';kind='wait'}
+  else title=veto?`${w} con cautela · mala zona`:late?`${w} en curso · entrada tardía`:score>=4?`Escenario ${w}`:`${w} con cautela`;
+  return{S,dir,chk,score,max,kind,title,late,counter,giro,veto,dev,liqLow,liqHigh,rl,rh,sess,entry50,exitPat,stop,t1,t2,rr,vp,divs,flat,Z,price,against,favor,e55:I.e55[i],hOk,hBad};
+}
+function narrative(X,H){
+  const {S,dir,vp,flat,price}=X,a=ASSETS[st.asset].name,w=dir>0?'alcista':'bajista',p=[];
+  p.push(`<b>${a} en ${TFN[st.tf]}:</b> ${S.read.toLowerCase()}. El Squeeze Momentum marca "${S.phase.toLowerCase()}" con direccionalidad ${w} y el ADX está en ${S.adx.toFixed(1)} con pendiente ${S.aUp?'positiva':'negativa'}.`);
+  p.push(X.hOk?`Las temporalidades mayores acompañan la dirección ${w}, así que el movimiento va a favor de tendencia.`:X.hBad?`Ojo: al menos una temporalidad mayor apunta en contra. Bajo esta metodología eso se trata como rebote o retroceso, no como tendencia; se reduce tamaño o se espera.`:`Las temporalidades mayores no dan una tendencia clara.`);
+  if(X.dev)p.push(`Se está formando una divergencia ${X.dev} que todavía no está confirmada; él suele adelantarse una o dos velas a esa confirmación.`);
+  if(X.against)p.push(`Hay una divergencia ${X.against.type==='bear'?'bajista':'alcista'} reciente que contradice el movimiento: señal de agotamiento. Lo habitual en este método es no abrir nuevas posiciones en esa dirección y ajustar stops.`);
+  if(flat)p.push(`Se dibuja una posible pauta plana ${flat.dir==='bull'?'de continuación alcista':'de continuación bajista'}. El gatillo sería la ruptura de la línea 0-B en ${fmt(flat.trig)}${flat.broken?' (ya superada)':''}, con proyección orientativa hacia ${fmt(flat.target)}.`);
+  const gap=vp.gaps.find(g=>dir>0?g.a>price:g.b<price);
+  p.push(`El punto de control del volumen (POC) está en ${fmt(vp.poc)} y el área de valor entre ${fmt(vp.val)} y ${fmt(vp.vah)}.`+(gap?` Hay un vacío de volumen entre ${fmt(gap.a)} y ${fmt(gap.b)}; si el precio entra ahí, tiende a cruzarlo rápido.`:''));
+  if(X.exitPat)p.push(`Para quien ya tenga un ${X.exitPat} abierto: el Squeeze giró en su contra. Ese giro es el patrón de salida; él sale cuando aparece, sin esperar a que el precio llegue al objetivo.`);
+  if(X.kind!=='wait')p.push(`Entrada sin perseguir el precio: él solo ${dir>0?'compra por debajo':'vende por encima'} del 50% de la vela anterior, que ahora está en ${fmt(X.entry50)}. ${(dir>0?price<=X.entry50:price>=X.entry50)?'El precio actual cumple esa condición.':'El precio actual no la cumple todavía: toca esperar el retroceso.'}`);
+  const liq=dir>0?X.liqLow:X.liqHigh;if(liq)p.push(`Liquidez pendiente: el ${dir>0?'mínimo':'máximo'} anterior está en ${fmt(liq.p)}. En su lectura el precio suele ir a buscar esa zona antes de girar; si la toca sin romperla, hay quiebre de estructura a favor.`);
+  const HOR={'1h':'unas 24 horas','4h':'unas 48 horas','1d':'10 a 12 días','1w':'3 a 6 meses'};
+  let concl;
+  if(X.kind==='wait')concl=X.counter?`el Squeeze apunta contra la tendencia de las medias y no se cumple la combinación de giro (pendiente negativa del ADX, buena zona y sin divergencia en contra). No hay operación.`:`solo ${X.score} de los ${X.max} filtros medibles alineados. No hay ventaja clara; toca esperar a que el Squeeze gire con el ADX en pendiente negativa.`;
+  else if(X.counter)concl=`es un rebote ${w} dentro de una tendencia ${dir>0?'bajista':'alcista'}, no un cambio de tendencia. El objetivo natural es la EMA 55 (${fmt(X.e55)}) y al acercarse a ella se sale; invalidación en ${fmt(X.stop)}, riesgo/beneficio ${X.rr.toFixed(2)}.`;
+  else concl=`${X.score} de los ${X.max} filtros medibles a favor de ${dir>0?'largos':'cortos'}. Invalidación en ${fmt(X.stop)}, primer objetivo ${fmt(X.t1)}, riesgo/beneficio ${X.rr.toFixed(2)}.`+(X.veto?` Pero el precio está en mala zona del rango o pegado a la media: se espera un mejor precio.`:X.late?` El movimiento ya lleva ${S.turn} velas: entrar ahora es perseguir el precio; se espera un retroceso a la EMA 10 (${fmt(S.I.e10[S.i])}) o a la EMA 55 (${fmt(X.e55)}) y un nuevo giro.`:X.rr<1.5?` La relación es baja; conviene una entrada más cerca de la EMA 55 (${fmt(X.e55)}).`:'');
+  p.push(`<b>Conclusión del método:</b> ${concl} Horizonte de una lectura en ${TFN[st.tf]}: ${HOR[st.tf]}; si en ese plazo no se cumple, él cierra (con ganancia o con stop) en vez de quedarse dentro de un lateral.`);
+  return p.map(x=>`<p>${x}</p>`).join('');
+}
+
+/* ---------- gráficos ---------- */
+const LC=LightweightCharts;
+const base=(el,h)=>LC.createChart(el,{height:h,autoSize:true,layout:{background:{color:'transparent'},textColor:C.mut,fontSize:10.5,fontFamily:'"JetBrains Mono",ui-monospace,Menlo,monospace'},handleScroll:{vertTouchDrag:false},
+  grid:{vertLines:{color:'#131316'},horzLines:{color:'#131316'}},rightPriceScale:{borderColor:C.line,minimumWidth:innerWidth<600?64:78},
+  timeScale:{borderColor:C.line,timeVisible:true,secondsVisible:false,rightOffset:8},crosshair:{mode:0},localization:{locale:'es-MX'}});
+const chM=base($('main'),440),chS=base($('sqz'),210),chK=base($('stoch'),140);
+chS.applyOptions({leftPriceScale:{visible:true,borderColor:C.line}});
+const sC=chM.addCandlestickSeries({upColor:C.up,downColor:C.dn,borderVisible:false,wickUpColor:C.up,wickDownColor:C.dn});
+const sV=chM.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+chM.priceScale('vol').applyOptions({scaleMargins:{top:.84,bottom:0}});
+const ln=(ch,color,w=1.5,o={})=>ch.addLineSeries({color,lineWidth:w,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
+const s10=ln(chM,C.acc),s55=ln(chM,'#ff9f43',2),s200=ln(chM,'#b388ff',1.5,{visible:false});
+const sQ=chS.addHistogramSeries({lastValueVisible:false,priceLineVisible:false,priceFormat:{type:'price',precision:2,minMove:.01}});
+const sA=ln(chS,'#ffffff',2,{priceScaleId:'left',lastValueVisible:true});
+sA.createPriceLine({price:23,color:C.warn,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'23'});
+const sK=ln(chK,C.acc),sD=ln(chK,'#ff9f43');
+[80,20].forEach(p=>sK.createPriceLine({price:p,color:C.mut,lineStyle:2,lineWidth:1,axisLabelVisible:false}));
+const charts=[chM,chS,chK];let syncing=false;
+charts.forEach(c=>c.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(syncing||!r)return;syncing=true;charts.forEach(o=>o!==c&&o.timeScale().setVisibleLogicalRange(r));syncing=false;drawVP()}));
+let extra=[],plines=[],cur=null,fitted='';
+const pts=(b,a)=>b.map((x,i)=>a[i]==null?{time:x.time}:{time:x.time,value:a[i]});
+function render(b,X){
+  const I=X.S.I;
+  sC.setData(b.map(({time,open,high,low,close})=>({time,open,high,low,close})));
+  sC.applyOptions({priceFormat:{type:'price',precision:ASSETS[st.asset].dec||1,minMove:ASSETS[st.asset].dec?0.01:0.1}});
+  sV.setData(b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?'rgba(168,240,74,.30)':'rgba(255,56,92,.32)'})));
+  s10.setData(pts(b,I.e10));s55.setData(pts(b,I.e55));s200.setData(pts(b,I.e200));s200.applyOptions({visible:$('tEma200').checked});
+  sQ.setData(b.map((x,i)=>{const v=I.sqz[i];if(v==null)return{time:x.time};const up=v>I.sqz[i-1];return{time:x.time,value:v,color:v>0?(up?C.up:C.up2):(up?C.dn2:C.dn)}}));
+  sA.setData(pts(b,I.adx));sK.setData(pts(b,I.k));sD.setData(pts(b,I.d));
+  extra.forEach(s=>{try{(s.ch||chM).removeSeries(s.s)}catch(e){}});extra=[];plines.forEach(p=>sC.removePriceLine(p));plines=[];
+  const mk=[];
+  if($('tDiv').checked)X.divs.slice(-8).forEach(d=>{
+    const col=d.type==='bear'?C.dn:C.up;
+    const a=ln(chM,col,2,{lineStyle:0});a.setData([{time:b[d.a.pi].time,value:d.a.p},{time:b[d.b.pi].time,value:d.b.p}].filter((x,k,z)=>!k||x.time>z[0].time));extra.push({s:a});
+    const q=ln(chS,col,2);q.setData([{time:b[d.a.i].time,value:d.a.s},{time:b[d.b.i].time,value:d.b.s}]);extra.push({s:q,ch:chS});
+    mk.push({time:b[d.b.pi].time,position:d.type==='bear'?'aboveBar':'belowBar',color:col,shape:d.type==='bear'?'arrowDown':'arrowUp',text:'Div'});
+  });
+  if($('tEll').checked&&X.flat){const f=X.flat,up=f.dir==='bull';
+    [['0',f.O],['A',f.A],['B',f.B],['C',f.C]].forEach(([t,p])=>p&&mk.push({time:b[p.i].time,position:p.t==='H'?'aboveBar':'belowBar',color:'#ffffff',shape:'circle',text:t,size:.6}));
+    const z=ln(chM,'#ffffff',1,{lineStyle:2});z.setData([f.O,f.A,f.B,f.C].filter(Boolean).map(p=>({time:b[p.i].time,value:p.p})));extra.push({s:z});
+    plines.push(sC.createPriceLine({price:f.trig,color:'#ffffff',lineStyle:1,lineWidth:1,title:'0-B'}));}
+  mk.sort((a,b)=>a.time-b.time);const seen={};sC.setMarkers(mk.filter(m=>{const k=m.time+m.position;if(seen[k])return false;return seen[k]=1}));
+  if($('tLv').checked){
+    const pl=(price,color,title,ls=2)=>plines.push(sC.createPriceLine({price,color,lineStyle:ls,lineWidth:1,title}));
+    pl(X.vp.poc,C.warn,'POC',0);pl(X.vp.vah,'rgba(255,200,87,.6)','VAH',3);pl(X.vp.val,'rgba(255,200,87,.6)','VAL',3);
+    pl(X.rh,'rgba(255,56,92,.75)','Techo lateral',0);pl(X.rl,'rgba(255,56,92,.75)','Piso lateral',0);
+    if(X.liqLow)pl(X.liqLow.p,C.mut,'Mín. previo',1);if(X.liqHigh)pl(X.liqHigh.p,C.mut,'Máx. previo',1);
+    if(X.kind!=='wait'){pl(X.stop,C.dn,'Stop');pl(X.t1,C.up,'Obj 1');pl(X.t2,C.up,'Obj 2');pl(X.entry50,C.acc,'50% vela',3)}
+  }
+  if($('tFib').checked){const z=X.Z,a=z[z.length-2],e=z[z.length-1];if(a&&e)[.382,.5,.618].forEach(r=>plines.push(sC.createPriceLine({price:e.p+(a.p-e.p)*r,color:'#b388ff',lineStyle:3,lineWidth:1,title:'Fib '+r})))}
+  const key=st.asset+st.tf;if(fitted!==key){fitted=key;chM.timeScale().setVisibleLogicalRange({from:b.length-150,to:b.length+8})}
+  const i=X.S.i;
+  $('lblMain').innerHTML=`<b>${ASSETS[st.asset].name} · ${TFN[st.tf]}</b>&ensp;<span style="color:${C.acc}">EMA10 ${fmt(I.e10[i])}</span>&ensp;<span style="color:#ff9f43">EMA55 ${fmt(I.e55[i])}</span>`;
+  $('lblSqz').innerHTML=`<b>Squeeze Momentum + ADX</b>&ensp;SQZ ${fmt(I.sqz[i],2)}&ensp;ADX ${I.adx[i].toFixed(1)}`;
+  $('lblSto').innerHTML=`<b>Estocástico 14,3,3</b>&ensp;%K ${I.k[i].toFixed(1)}&ensp;%D ${I.d[i].toFixed(1)}`;
+  drawVP();
+}
+function drawVP(){
+  const cv=$('vp'),box=$('main'),dpr=devicePixelRatio||1,w=box.clientWidth,h=box.clientHeight;
+  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px'}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  if(!cur||!$('tVp').checked)return;const vp=cur.vp,right=w-chM.priceScale('right').width(),maxW=Math.min(190,right*.24),bottom=h-chM.timeScale().height();drawSess(g,right,bottom);
+  vp.v.forEach((v,i)=>{const y1=sC.priceToCoordinate(vp.lo+vp.st*(i+1)),y0=sC.priceToCoordinate(vp.lo+vp.st*i);if(y0==null||y1==null||y1>bottom)return;
+    const p=vp.lo+vp.st*(i+.5),inVA=p>=vp.val&&p<=vp.vah,isP=Math.abs(p-vp.poc)<vp.st/2,bw=v/vp.max*maxW;
+    g.fillStyle=isP?'rgba(255,200,87,.8)':inVA?'rgba(124,196,255,.28)':'rgba(155,155,164,.20)';g.fillRect(right-bw,y1+.5,bw,Math.max(1,Math.min(y0,bottom)-y1-1))});
+}
+function drawSess(g,right,bottom){
+  if(!cur.sess||!cur.sess.length)return;g.save();g.setLineDash([2,3]);g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=1;
+  cur.sess.forEach(x=>{const y=sC.priceToCoordinate(x.poc);let x0=chM.timeScale().timeToCoordinate(x.time);if(y==null||y>bottom||y<0)return;if(x0==null)x0=0;if(x0>=right)return;g.beginPath();g.moveTo(Math.max(0,x0),y+.5);g.lineTo(right,y+.5);g.stroke()});g.restore();
+}
+setInterval(drawVP,400);addEventListener('resize',drawVP);
+
+/* ---------- paneles ---------- */
+let FUND=null;
+function specTxt(X){
+  const F=FUND&&FUND.asset===st.asset?FUND:null;if(!F)return{col:'',txt:'<div class="s">Cargando el posicionamiento en futuros…</div>'};
+  const parts=[],d=X.dir;let up=0,dn=0;
+  if(F.f!=null){parts.push(`<b>Funding:</b> ${F.f.toFixed(4)}% cada 8 h — ${F.f>0.05?'largos pagando caro.':F.f<-0.02?'cortos pagando.':'neutral.'}`);if(F.f>0.05)up++;if(F.f<-0.02)dn++}
+  if(F.long!=null){parts.push(`<b>Cuentas:</b> ${F.long.toFixed(0)}% en largo / ${F.short.toFixed(0)}% en corto.`);if(F.long>=65)up++;if(F.long<=40)dn++}
+  if(F.fg!=null&&st.asset!=='XAU'){parts.push(`<b>Miedo y codicia:</b> ${F.fg} (${F.fg<25?'miedo extremo':F.fg<45?'miedo':F.fg<=55?'neutral':F.fg<=75?'codicia':'codicia extrema'}).`);if(F.fg>=75)up++;if(F.fg<=25)dn++}
+  if(!parts.length)return{col:'',txt:'<div class="s">Sin datos de derivados para este activo.</div>'};
+  const side=up>dn?1:dn>up?-1:0,w=d>0?'comprador':'vendedor',o=d>0?'vendedor':'comprador';
+  parts.push('<b>Lectura:</b> '+(side===0?(up?'señales mixtas: unas apuntan a euforia y otras a miedo.':'la masa no está cargada hacia un lado.'):side===d?`la masa ya está del lado ${w}. En su lectura, el buen especulador no entra cuando todos anuncian el movimiento.`:`la masa está del lado ${o}, contrario a la dirección evaluada: es el combustible del movimiento.`));
+  return{col:side===0?'y':side===d?'r':'g',txt:parts.map(x=>`<div class="s">${x}</div>`).join('')};
+}
+function chkHtml(X){return X.chk.map(c=>{const s=c.spec?specTxt(X):c;return`<li><span class="d ${s.col}"></span><div><span class="t">${c.t}${c.tag?`<i class="tag">${c.tag}</i>`:''}</span>${s.txt}</div></li>`}).join('')}
+function panels(X,H){
+  const v=$('verdict');v.className='verdict '+X.kind;
+  const [vt,vs]=X.title.split(' · ');
+  v.innerHTML=`<div class="eye">Lectura del método · ${ASSETS[st.asset].name} ${TFN[st.tf]}</div><div class="big">${vt}</div>${vs?`<div class="tail">${vs}</div>`:''}<div class="meter">${Array.from({length:X.max},(_,k)=>`<i class="${k<X.score?'f':''}"></i>`).join('')}</div><div class="sub">${X.S.read}. ${X.score} de ${X.max} filtros medibles a favor de ${X.dir>0?'largos':'cortos'}.</div><div class="fine">Calculado sobre la última vela ${TFN[st.tf]} cerrada</div>`;
+  $('mChk').textContent=`${X.score}/${X.max}`;$('mLv').textContent=X.kind==='wait'?'':'R/B '+X.rr.toFixed(2);
+  $('chk').innerHTML=chkHtml(X);
+  const row=(n,p,cls)=>`<span>${n}</span><span class="${cls||''}">${fmt(p)}</span><span class="mu">${sgn(pct(p,X.price))}</span>`;
+  $('levels').innerHTML=[row('Objetivo 2',X.t2,'up'),row('Objetivo 1',X.t1,'up'),row('Precio actual',X.price),X.kind!=='wait'&&row('50% vela previa (entrada)',X.entry50),row('EMA 55',X.e55),row('POC',X.vp.poc,'wr'),row('Invalidación / stop',X.stop,'dn'),X.liqHigh&&row('Máximo anterior (liquidez)',X.liqHigh.p),X.liqLow&&row('Mínimo anterior (liquidez)',X.liqLow.p)]
+    .filter(Boolean).join('');
+  $('lvNote').textContent=`Dirección evaluada: ${X.dir>0?'largo':'corto'} (la que marca el Squeeze). Riesgo/beneficio al objetivo 1: ${X.rr.toFixed(2)}. Stop en el último ${X.dir>0?'valle':'pico'} cercano (a más de 1 ATR); objetivos en nodos de volumen y pivotes.`;
+  $('narr').innerHTML=narrative(X,H);
+  if(!calcTouched){$('cEntry').value=X.price;$('cStop').value=+X.stop.toFixed(ASSETS[st.asset].dec||1)}calc();
+}
+function mtfTable(rows){
+  $('mMtf').innerHTML=rows.map(r=>`<i class="${!r.S?'':r.S.trend>0?'g':r.S.trend<0?'r':'y'}"></i>`).join('');
+  $('mtf').innerHTML=rows.map(r=>{if(!r.S)return`<div class="tfrow"><div class="h"><b>${TFN[r.tf]}</b><span class="mu">sin datos</span></div></div>`;const S=r.S;
+    return`<div class="tfrow${r.tf===st.tf?' on':''}"><div class="h"><b>${TFN[r.tf]}</b><span class="${S.trend>0?'up':S.trend<0?'dn':'wr'}">EMAs ${S.trend>0?'alcista':S.trend<0?'bajista':'mixta'}</span><span class="${S.up?'up':'dn'}">SQZ ${S.up?'▲':'▼'} ${S.pos?'+':'−'}</span><span class="${S.aUp?'up':'mu'}">ADX ${S.adx.toFixed(0)} ${S.aUp?'↗':'↘'}</span></div><p>${S.read}</p></div>`}).join('');
+}
+let calcTouched=false;
+['cEntry','cStop'].forEach(id=>$(id).addEventListener('input',()=>{calcTouched=true}));
+['cCap','cRisk','cLev','cEntry','cStop'].forEach(id=>$(id).addEventListener('input',calc));
+try{const s=JSON.parse(localStorage.getItem('mon.calc')||'{}');['cCap','cRisk','cLev'].forEach(k=>{if(s[k])$(k).value=s[k]})}catch(e){}
+function calc(){
+  const cap=+$('cCap').value,risk=+$('cRisk').value,lev=+$('cLev').value||1,en=+$('cEntry').value,sl=+$('cStop').value;
+  try{localStorage.setItem('mon.calc',JSON.stringify({cCap:cap,cRisk:risk,cLev:lev}))}catch(e){}
+  if(!(cap>0&&en>0&&sl>0&&en!==sl)){$('calcOut').innerHTML='<span>Completa los campos</span><span></span>';return}
+  const dist=Math.abs(en-sl)/en,loss=cap*risk/100,notional=loss/dist,margin=notional/lev,liq=1/lev;
+  $('calcOut').innerHTML=`<span>Sentido</span><span>${sl<en?'Largo':'Corto'}</span><span>Distancia al stop</span><span>${(dist*100).toFixed(2)}%</span><span>Pérdida máxima</span><span>${fmt(loss,2)} USDT</span><span>Tamaño (nocional)</span><span>${fmt(notional,2)} USDT</span><span>Cantidad</span><span>${(notional/en).toFixed(4)}</span><span>Margen necesario</span><span class="${margin>cap?'dn':''}">${fmt(margin,2)} USDT (${(margin/cap*100).toFixed(1)}% del capital)</span>`+
+    (margin<=cap&&margin/cap>0.1?'<span class="wr">Supera el ~10% del balance por entrada que él describe.</span><span></span>':'')+(lev>5?'<span class="wr">Él insiste en 3x–5x en aislado; más que eso lo desaconseja.</span><span></span>':'')+(dist>0.03?'<span class="mu">Su stop habitual ronda el 2%; uno más ancho pide menos apalancamiento.</span><span></span>':'')+
+    (margin>cap?'<span class="dn">El margen supera tu capital: baja el riesgo o sube el apalancamiento.</span><span></span>':'')+(dist>=liq*.8?`<span class="dn">Con ${lev}x la liquidación (~${(liq*100).toFixed(1)}%) queda antes o muy cerca del stop.</span><span></span>`:'');
+}
+
+/* ---------- fundamentales ---------- */
+async function fundamentals(){
+  const a=ASSETS[st.asset],out=[],asset=st.asset,F={asset};
+  const j=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
+  const [fr,fg,oi]=await Promise.allSettled([j('https://fapi.binance.com/fapi/v1/premiumIndex?symbol='+a.sym),j('https://api.alternative.me/fng/?limit=1'),j('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol='+a.sym+'&period=4h&limit=1')]);
+  if(fr.status==='fulfilled'&&fr.value.lastFundingRate!=null){const f=+fr.value.lastFundingRate*100;F.f=f;
+    out.push(['Funding del perpetuo (8h)',`<span class="${f>0.05?'dn':f<-0.02?'up':''}">${f.toFixed(4)}%</span>`]);
+    out.push(['Lectura del funding',f>0.05?'Largos saturados: riesgo de barrida a la baja':f<-0.02?'Cortos pagando: riesgo de apretón al alza':'Neutral']);}
+  if(oi.status==='fulfilled'&&oi.value[0]){F.long=+oi.value[0].longAccount*100;F.short=+oi.value[0].shortAccount*100;}
+  if(oi.status==='fulfilled'&&oi.value[0])out.push(['Cuentas en largo / corto',`${(+oi.value[0].longAccount*100).toFixed(0)}% / ${(+oi.value[0].shortAccount*100).toFixed(0)}%`]);
+  if(fg.status==='fulfilled'&&fg.value.data){const d=fg.value.data[0],n=+d.value;F.fg=n;out.push(['Miedo y codicia (cripto)',`<span class="${n<25?'dn':n>75?'up':''}">${n} · ${n<25?'Miedo extremo':n<45?'Miedo':n<=55?'Neutral':n<=75?'Codicia':'Codicia extrema'}</span>`])}
+  $('fund').innerHTML=out.length?out.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join(''):'<span>Sin datos de derivados para este activo.</span><span></span>';
+  if(asset===st.asset){$('mFund').textContent=F.fg!=null&&asset!=='XAU'?'F&G '+F.fg:F.f!=null?'Funding '+F.f.toFixed(3)+'%':'';FUND=F;if(cur)$('chk').innerHTML=chkHtml(cur)}
+}
+const NEWS=[['asset','Del activo'],['macro','Macro (Fed, inflación, dólar)'],['tl','Trading Latino en prensa']];
+async function loadNews(){
+  $('newsTabs').innerHTML=NEWS.map(([k,n])=>`<button data-k="${k}" class="${st.news===k?'on':''}">${n}</button>`).join('');
+  const box=$('news');box.textContent='Cargando titulares…';
+  const topic=st.news==='asset'?ASSETS[st.asset].topic:st.news;
+  try{
+    const r=await fetch('/api/news?topic='+topic);if(!r.ok)throw 0;const {items}=await r.json();box.textContent='';
+    if(!items.length){box.textContent='Sin titulares en los últimos 3 días.';return}
+    items.forEach(n=>{const a=document.createElement('a');a.href=n.link;a.target='_blank';a.rel='noopener';a.textContent=n.title;const s=document.createElement('small');
+      const h=Math.round((Date.now()-new Date(n.date))/36e5);s.textContent=`${n.source||''} · hace ${h<24?h+' h':Math.round(h/24)+' d'}`;a.appendChild(s);box.appendChild(a)});
+  }catch(e){box.textContent='Los titulares necesitan el servidor local (node server.js). El resto de la app funciona sin él.'}
+}
+$('newsTabs').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){st.news=k;save();loadNews()}});
+
+/* ---------- ciclo ---------- */
+let busy=false,gen=0;
+async function refresh(full){
+  if(busy)return;busy=true;const my=++gen,a=ASSETS[st.asset];
+  try{
+    const rows=await Promise.all(TFS.map(async tf=>{try{const b=await klines(a.sym,tf,tf===st.tf?600:300);return{tf,b,S:b.length>80?summarize(b):null}}catch(e){return{tf,S:null}}}));
+    if(my!==gen)return;
+    const me=rows.find(r=>r.tf===st.tf);if(!me.b)throw new Error('sin datos');if(!me.S)throw new Error('historial insuficiente');
+    const higher=rows.slice(TFS.indexOf(st.tf)+1).slice(0,2);
+    const X=scenario(me.b,me.S,higher);cur=X;render(me.b,X);panels(X,higher);mtfTable(rows);
+    const d=rows.find(r=>r.tf==='1d'),last=me.b[me.b.length-1].close;$('price').textContent=fmt(last);
+    if(d&&d.b){const o=d.b[d.b.length-1].open,ch=pct(last,o);$('chg').textContent=sgn(ch)+' hoy';$('chg').className=ch>=0?'up':'dn'}
+    $('status').textContent=new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})+' · '+(st.asset==='XAU'?'PAXG/USDT':'Binance');
+    document.title=`${fmt(last)} ${a.name} · ${X.title}`;
+  }catch(e){$('status').textContent='Error de datos: '+(e.message||e)}
+  finally{busy=false;if(my===gen)document.body.classList.remove('swap')}
+  if(full){fundamentals();loadNews()}
+}
+const LOGO={
+  BTC:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#f7931a"/><g transform="rotate(13 12 12)" fill="#fff"><rect x="10" y="4.4" width="1.5" height="15.2" rx=".4"/><rect x="12.7" y="4.4" width="1.5" height="15.2" rx=".4"/><path d="M7.6 6.6h6.1c2 0 3.4 1.1 3.4 2.8 0 1.1-.6 1.9-1.5 2.3 1.3.4 2.1 1.3 2.1 2.7 0 1.9-1.5 3-3.8 3H7.6v-1.7h1.2V8.3H7.6zm3.5 1.8v2.6h2.1c.9 0 1.5-.5 1.5-1.3s-.6-1.3-1.5-1.3zm0 4.300v2.9h2.5c1 0 1.6-.6 1.6-1.4 0-.9-.6-1.500-1.600-1.500z"/></g></svg>',
+  ETH:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#627eea"/><path d="M12 3.600v6.200l5.200 2.300z" fill="#fff" opacity=".65"/><path d="M12 3.600L6.800 12.100l5.200-2.300z" fill="#fff"/><path d="M12 16.200v4.200l5.200-7.200z" fill="#fff" opacity=".65"/><path d="M12 20.400v-4.200l-5.200-3z" fill="#fff"/><path d="M12 15.200l5.200-3.100L12 9.800z" fill="#fff" opacity=".3"/><path d="M6.800 12.100l5.200 3.100V9.800z" fill="#fff" opacity=".65"/></svg>',
+  XAU:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#f5c542"/><path d="M8.600 8.200h6.800l1.500 4.300H7.100z" fill="#7a5600"/><path d="M4.900 13.600h6.400l1.300 3.900H3.600z" fill="#5f4300"/><path d="M12.700 13.600h6.400l1.300 3.900h-9z" fill="#946a00"/></svg>'};
+function seg(el,items,key,logos){
+  el.style.setProperty('--n',items.length);
+  el.innerHTML='<i class="thumb"></i>'+items.map(([k,n])=>`<button type="button" role="tab" data-k="${k}">${logos?LOGO[k]:''}<span>${n}</span></button>`).join('');
+  const paint=()=>{el.style.setProperty('--i',items.findIndex(([k])=>k===st[key]));el.querySelectorAll('button').forEach(b=>{const on=b.dataset.k===st[key];b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});document.body.dataset.asset=st.asset};
+  paint();
+  el.onclick=e=>{const bt=e.target.closest('button');if(!bt)return;const k=bt.dataset.k;if(k===st[key])return;st[key]=k;save();calcTouched=false;paint();document.body.classList.add('swap');gen++;busy=false;refresh(key==='asset')};
+}
+/* desplegables: recuerdan cuáles dejaste abiertos */
+(()=>{let open;try{open=JSON.parse(localStorage.getItem('mon.acc'))}catch(e){}
+  if(!Array.isArray(open))open=innerWidth>=1080?['chk','narr']:[];
+  document.querySelectorAll('.acc').forEach(d=>{d.open=open.includes(d.dataset.k);
+    d.addEventListener('toggle',()=>{try{localStorage.setItem('mon.acc',JSON.stringify([...document.querySelectorAll('.acc[open]')].map(x=>x.dataset.k)))}catch(e){}})})})();
+/* capas del gráfico: recuerdan su estado */
+const TOG=['tEma200','tVp','tLv','tFib','tDiv','tEll','tSto'];
+try{const t=JSON.parse(localStorage.getItem('mon.tog')||'{}');TOG.forEach(id=>{if(id in t)$(id).checked=!!t[id]})}catch(e){}
+$('stochPane').style.display=$('tSto').checked?'':'none';
+TOG.forEach(id=>$(id).addEventListener('change',()=>{try{localStorage.setItem('mon.tog',JSON.stringify(Object.fromEntries(TOG.map(k=>[k,$(k).checked]))))}catch(e){}}));
+seg($('assets'),Object.entries(ASSETS).map(([k,a])=>[k,a.name]),'asset',true);seg($('tfs'),TFS.map(t=>[t,TFN[t]]),'tf');
+['tEma200','tVp','tLv','tFib','tDiv','tEll'].forEach(id=>$(id).addEventListener('change',()=>refresh()));
+$('tSto').addEventListener('change',e=>{$('stochPane').style.display=e.target.checked?'':'none'});
+refresh(true);setInterval(()=>refresh(),30000);setInterval(()=>{fundamentals();loadNews()},300000);
+</script>
+</body>
+</html>

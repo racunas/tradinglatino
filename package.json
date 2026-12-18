@@ -1,0 +1,12 @@
+{
+  "name": "trading-latino-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monitor de Bitcoin, Ethereum y oro con EMA 10/55, Squeeze Momentum, ADX y perfil de volumen. Herramienta no oficial.",
+  "scripts": {
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
